@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_roles
+from app.api.deps import get_current_user, require_roles, verify_telemetry_api_key
 from app.database.session import get_db
 from app.models import LogEntry, Metric, Service, User
 from app.schemas.service import (
@@ -23,7 +23,11 @@ router = APIRouter(tags=["Telemetry & Metrics"])
 
 
 @router.post("/telemetry/metrics", response_model=MetricOut, status_code=status.HTTP_201_CREATED)
-def post_metric(payload: MetricIngest, db: Session = Depends(get_db)):
+def post_metric(
+    payload: MetricIngest,
+    _auth: None = Depends(verify_telemetry_api_key),
+    db: Session = Depends(get_db),
+):
     try:
         metric = ingest_metric(db, payload)
         ws_manager.broadcast_sync(
@@ -42,7 +46,11 @@ def post_metric(payload: MetricIngest, db: Session = Depends(get_db)):
 
 
 @router.post("/telemetry/logs", response_model=LogOut, status_code=status.HTTP_201_CREATED)
-def post_log(payload: LogIngest, db: Session = Depends(get_db)):
+def post_log(
+    payload: LogIngest,
+    _auth: None = Depends(verify_telemetry_api_key),
+    db: Session = Depends(get_db),
+):
     try:
         return ingest_log(db, payload)
     except ValueError as exc:

@@ -62,16 +62,35 @@ function spawnService(name, command, args, cwd, colorCode, extraEnv = {}, useShe
   return proc;
 }
 
+function readLocalEnv() {
+  const envPath = path.join(rootDir, '.env');
+  const parsed = {};
+  if (!fs.existsSync(envPath)) return parsed;
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue;
+    const idx = trimmed.indexOf('=');
+    parsed[trimmed.slice(0, idx).trim()] = trimmed.slice(idx + 1).trim();
+  }
+  return parsed;
+}
+
+const localEnv = readLocalEnv();
 const dockerPostgresUp = await checkTcpPort('127.0.0.1', 5433);
+const pgUser = process.env.POSTGRES_USER || localEnv.POSTGRES_USER || 'pulseops';
+const pgPass = process.env.POSTGRES_PASSWORD || localEnv.POSTGRES_PASSWORD;
+const pgDb = process.env.POSTGRES_DB || localEnv.POSTGRES_DB || 'pulseops';
+const useDockerPostgres = dockerPostgresUp && Boolean(pgPass);
 const dbUrl =
   process.env.DATABASE_URL ||
-  (dockerPostgresUp
-    ? 'postgresql+psycopg://pulseops:pulseops_dev_password@127.0.0.1:5433/pulseops'
+  localEnv.DATABASE_URL ||
+  (useDockerPostgres
+    ? `postgresql+psycopg://${encodeURIComponent(pgUser)}:${encodeURIComponent(pgPass)}@127.0.0.1:5433/${encodeURIComponent(pgDb)}`
     : 'sqlite:///./pulseops_local.db');
 
 console.log(
   `Starting PulseOps Backend (port 8000, DB: ${
-    dockerPostgresUp ? 'Docker PostgreSQL :5433' : 'Local SQLite'
+    useDockerPostgres ? 'Docker PostgreSQL :5433' : 'Local SQLite'
   }) and Frontend (port 5173)...`
 );
 

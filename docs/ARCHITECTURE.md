@@ -4,9 +4,9 @@ PulseOps uses a **modular monolith** architecture for the core observability pla
 
 ## Component Responsibilities
 
-- **React Frontend (`frontend/`):** Dark-first SPA built with React, TypeScript, TanStack Query, Recharts, and React Flow. Connects via REST (`/api/v1`) and WebSockets (`/ws`).
+- **React Frontend (`frontend/`):** Dark-first SPA built with React, TypeScript, TanStack Query, Recharts, and React Flow. Connects via REST (`/api/v1`) and ticket-authenticated WebSockets (`/ws?ticket=...`).
 - **FastAPI Backend (`backend/app/`):**
-  - `api/v1/`: Resource-oriented REST routers with Pydantic validation and RBAC dependencies.
+  - `api/v1/`: Resource-oriented REST routers with Pydantic validation, RBAC dependencies, and `X-Telemetry-Key` ingestion verification.
   - `detection/`: Threshold, rolling Z-score statistical, and Scikit-learn Isolation Forest detectors.
   - `correlation/`: Dependency-graph-aware alert grouping within a configurable time window.
   - `root_cause/`: Deterministic, evidence-based candidate scoring engine.

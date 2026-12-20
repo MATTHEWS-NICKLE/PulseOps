@@ -43,6 +43,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       ENABLE_DEMO_SEED: ${ENABLE_DEMO_SEED:-true}
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?TELEMETRY_API_KEY must be set in .env}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-pulseops}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
@@ -109,6 +110,7 @@ services:
       SERVICE_PORT: 8001
       ORDER_SERVICE_URL: http://order-service:8002
       PULSEOPS_BACKEND_URL: http://backend:8000
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?TELEMETRY_API_KEY must be set in .env}
       ENABLE_TRAFFIC_GENERATOR: "true"
     ports:
       - "8001:8001"
@@ -128,6 +130,7 @@ services:
       PAYMENT_SERVICE_URL: http://payment-service:8003
       INVENTORY_SERVICE_URL: http://inventory-service:8004
       PULSEOPS_BACKEND_URL: http://backend:8000
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?TELEMETRY_API_KEY must be set in .env}
     ports:
       - "8002:8002"
     depends_on:
@@ -144,6 +147,7 @@ services:
     environment:
       SERVICE_PORT: 8003
       PULSEOPS_BACKEND_URL: http://backend:8000
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?TELEMETRY_API_KEY must be set in .env}
     ports:
       - "8003:8003"
     depends_on:
@@ -160,6 +164,7 @@ services:
     environment:
       SERVICE_PORT: 8004
       PULSEOPS_BACKEND_URL: http://backend:8000
+      TELEMETRY_API_KEY: ${TELEMETRY_API_KEY:?TELEMETRY_API_KEY must be set in .env}
     ports:
       - "8004:8004"
     depends_on:

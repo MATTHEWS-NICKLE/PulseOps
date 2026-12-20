@@ -68,11 +68,11 @@ PulseOps/
 
 ## Quick Start (Docker Compose)
 
-1. Copy the environment template to `.env` and replace all placeholder values (`POSTGRES_PASSWORD`, `SECRET_KEY`, and `GRAFANA_ADMIN_PASSWORD`) with local values before starting Docker Compose:
+1. Copy the environment template to `.env` and replace all placeholder values (`POSTGRES_PASSWORD`, `SECRET_KEY`, `TELEMETRY_API_KEY`, and `GRAFANA_ADMIN_PASSWORD`) with local values before starting Docker Compose:
    ```bash
    cp .env.example .env
    ```
-   *(Docker Compose requires `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` to be set in `.env`. To enable the 1-click demo login buttons in local development, set `VITE_ENABLE_DEMO_LOGIN=true` in `.env`.)*
+   *(Docker Compose requires `POSTGRES_PASSWORD`, `TELEMETRY_API_KEY`, and `GRAFANA_ADMIN_PASSWORD` to be set in `.env`. To enable the 1-click demo login buttons in local development, set `VITE_ENABLE_DEMO_LOGIN=true` in `.env`.)*
 2. Start the entire stack:
    ```bash
    docker compose up -d --build
@@ -109,6 +109,8 @@ When `APP_ENV=development` and `ENABLE_DEMO_SEED=true`, PulseOps seeds three **l
 - Never commit `.env` or real credentials to version control.
 - Production deployments (`APP_ENV=production`) enforce a strong `SECRET_KEY` (>= 32 chars, no placeholder markers), non-default `DATABASE_URL`, `DEBUG=false`, and disable demo account seeding.
 - `/api/v1/auth/login` (`20/minute`) and `/api/v1/auth/register` (`10/minute`) are protected with `slowapi` rate limiting returning HTTP `429`.
+- Telemetry ingestion endpoints (`/api/v1/telemetry/metrics` and `/api/v1/telemetry/logs`) require the `X-Telemetry-Key` header matching `TELEMETRY_API_KEY` (constant-time comparison, never exposed to the frontend).
+- WebSocket connections (`/ws?ticket=...`) authenticate via short-lived (45s), single-use, Redis-backed tickets issued by `POST /api/v1/auth/ws-ticket` and atomically consumed via a Redis Lua script.
 - PostgreSQL, Redis, Prometheus, and Grafana ports are bound to `127.0.0.1` in `docker-compose.yml`.
 
 ---

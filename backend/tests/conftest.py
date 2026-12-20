@@ -16,6 +16,7 @@ if TEST_DB_PATH.exists():
 
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH.as_posix()}"
 os.environ["LLM_PROVIDER"] = "fallback"
+os.environ["TELEMETRY_API_KEY"] = "test-telemetry-key-for-pytest-only-32chars"
 
 from app.main import app  # noqa: E402
 

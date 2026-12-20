@@ -261,6 +261,7 @@ def test_production_config_rejects_insecure_defaults():
         APP_ENV="production",
         SECRET_KEY="x9K#mP2$vL8qR4wZ7nB5cT1yF6jH3dG0",
         DATABASE_URL="postgresql+psycopg://produser:StrongProdPass99@db:5432/pulseops",
+        TELEMETRY_API_KEY="t9V4kP8mR2wX7zQ5nL3cB6yF1jH9dG4sA2vN8pM",
         DEBUG=False,
     )
     assert valid_prod.APP_ENV == "production"
@@ -276,15 +277,134 @@ def test_production_config_rejects_insecure_defaults():
             assert res["users"] == 0
 
 
-def test_websocket_requires_valid_jwt(client):
+def test_telemetry_api_key_authentication(client):
+    metric_payload = {
+        "service_slug": "payment-service",
+        "request_count": 50,
+        "success_rate": 100.0,
+        "error_4xx_count": 0,
+        "error_5xx_count": 0,
+        "error_rate_pct": 0.0,
+        "avg_response_time_ms": 42.0,
+        "p50_latency_ms": 38.0,
+        "p95_latency_ms": 70.0,
+        "p99_latency_ms": 95.0,
+        "cpu_usage_pct": 25.0,
+        "memory_usage_pct": 40.0,
+        "db_response_time_ms": 12.0,
+        "availability_pct": 100.0,
+    }
+    log_payload = {
+        "service_slug": "payment-service",
+        "level": "INFO",
+        "message": "Telemetry auth check",
+        "status_code": 200,
+    }
+
+    # Missing key -> 401
+    assert client.post("/api/v1/telemetry/metrics", json=metric_payload).status_code == 401
+    assert client.post("/api/v1/telemetry/logs", json=log_payload).status_code == 401
+
+    # Invalid key -> 401
+    bad_headers = {"X-Telemetry-Key": "wrong-telemetry-key"}
+    assert (
+        client.post("/api/v1/telemetry/metrics", json=metric_payload, headers=bad_headers).status_code
+        == 401
+    )
+    assert (
+        client.post("/api/v1/telemetry/logs", json=log_payload, headers=bad_headers).status_code
+        == 401
+    )
+
+    # Valid key -> 201
+    good_headers = {"X-Telemetry-Key": "test-telemetry-key-for-pytest-only-32chars"}
+    assert (
+        client.post("/api/v1/telemetry/metrics", json=metric_payload, headers=good_headers).status_code
+        == 201
+    )
+    assert (
+        client.post("/api/v1/telemetry/logs", json=log_payload, headers=good_headers).status_code
+        == 201
+    )
+
+
+def test_websocket_ticket_authentication(client):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import patch
     from starlette.websockets import WebSocketDisconnect
+    from app.core import ws_tickets
 
-    with pytest.raises(WebSocketDisconnect) as exc_info:
-        with client.websocket_connect("/ws"):
-            pass
-    assert exc_info.value.code == 1008
+    class AtomicFakeRedis:
+        def __init__(self):
+            self._store: dict[str, tuple[str, float]] = {}
+            self._lock = threading.Lock()
 
-    headers = _auth_header(client, "engineer@pulseops.io", "PulseOpsEng!2026")
-    token = headers["Authorization"].split(" ")[1]
-    with client.websocket_connect(f"/ws?token={token}") as ws:
-        assert ws is not None
+        def set(self, key: str, value: str, ex: int = 45):
+            with self._lock:
+                self._store[key] = (value, time.monotonic() + ex)
+
+        def eval(self, _script: str, _numkeys: int, key: str):
+            with self._lock:
+                item = self._store.pop(key, None)
+                if not item:
+                    return None
+                val, expires_at = item
+                if time.monotonic() > expires_at:
+                    return None
+                return val
+
+        def expire_now(self, key: str):
+            with self._lock:
+                if key in self._store:
+                    val, _ = self._store[key]
+                    self._store[key] = (val, time.monotonic() - 1.0)
+
+    fake_redis = AtomicFakeRedis()
+
+    with patch.object(ws_tickets, "get_redis_client", return_value=fake_redis):
+        # Unauthenticated ticket request -> 401
+        assert client.post("/api/v1/auth/ws-ticket").status_code == 401
+
+        # Missing ticket -> WS 1008
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect("/ws"):
+                pass
+        assert exc_info.value.code == 1008
+
+        # Invalid ticket -> WS 1008
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect("/ws?ticket=invalid-nonexistent-ticket"):
+                pass
+        assert exc_info.value.code == 1008
+
+        # Valid authenticated ticket -> accepted, then single-use reuse -> rejected
+        headers = _auth_header(client, "engineer@pulseops.io", "PulseOpsEng!2026")
+        ticket_resp = client.post("/api/v1/auth/ws-ticket", headers=headers)
+        assert ticket_resp.status_code == 200
+        ticket = ticket_resp.json()["ticket"]
+        assert ticket_resp.json()["expires_in"] == 45
+
+        with client.websocket_connect(f"/ws?ticket={ticket}") as ws:
+            assert ws is not None
+
+        # Reused ticket -> WS 1008
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(f"/ws?ticket={ticket}"):
+                pass
+        assert exc_info.value.code == 1008
+
+        # Expired ticket -> WS 1008
+        exp_ticket = client.post("/api/v1/auth/ws-ticket", headers=headers).json()["ticket"]
+        fake_redis.expire_now(f"{ws_tickets.WS_TICKET_PREFIX}{exp_ticket}")
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            with client.websocket_connect(f"/ws?ticket={exp_ticket}"):
+                pass
+        assert exc_info.value.code == 1008
+
+        # Concurrent double-consume -> only one succeeds
+        conc_ticket = client.post("/api/v1/auth/ws-ticket", headers=headers).json()["ticket"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(ws_tickets.consume_ws_ticket, [conc_ticket, conc_ticket]))
+        assert sum(1 for r in results if r is not None) == 1

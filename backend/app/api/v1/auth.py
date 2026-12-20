@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.rate_limit import get_client_ip, limiter
 from app.core.security import create_access_token, hash_password, verify_password
+from app.core.ws_tickets import issue_ws_ticket
 from app.database.session import get_db
 from app.models import NotificationPreference, User
 from app.schemas.auth import (
@@ -89,6 +90,18 @@ def login(request: Request, payload: UserLogin, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserOut)
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.post("/ws-ticket")
+def create_ws_ticket(current_user: User = Depends(get_current_user)):
+    try:
+        ticket, expires_in = issue_ws_ticket(str(current_user.id))
+        return {"ticket": ticket, "expires_in": expires_in}
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="WebSocket ticket service unavailable.",
+        )
 
 
 @router.patch("/me", response_model=UserOut)

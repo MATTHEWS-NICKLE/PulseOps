@@ -1,8 +1,11 @@
+import hmac
 import uuid
-from typing import Callable
-from fastapi import Depends, HTTPException, status
+from typing import Callable, Optional
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
 
 from app.core.security import decode_access_token
 from app.database.session import get_db
@@ -45,3 +48,14 @@ def require_roles(*allowed_roles: str) -> Callable[[User], User]:
         return current_user
 
     return _role_dependency
+
+
+def verify_telemetry_api_key(
+    x_telemetry_key: Optional[str] = Header(default=None, alias="X-Telemetry-Key"),
+) -> None:
+    expected = get_settings().TELEMETRY_API_KEY
+    if not expected or not x_telemetry_key or not hmac.compare_digest(x_telemetry_key, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing telemetry API key.",
+        )

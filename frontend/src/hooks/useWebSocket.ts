@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getStoredToken } from '@/api/client';
+import { apiRequest, getStoredToken } from '@/api/client';
 
 export function usePulseOpsWebSocket(enabled: boolean) {
   const [connected, setConnected] = useState(false);
@@ -14,18 +14,28 @@ export function usePulseOpsWebSocket(enabled: boolean) {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const baseWsUrl =
       import.meta.env.VITE_WS_URL || `${protocol}//${window.location.host}/ws`;
-    const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(token)}`;
 
     let ws: WebSocket | null = null;
     let reconnectTimer: number | undefined;
+    let cancelled = false;
 
-    const connect = () => {
+    const connect = async () => {
+      if (cancelled) return;
       try {
+        const { ticket } = await apiRequest<{ ticket: string; expires_in: number }>(
+          '/auth/ws-ticket',
+          { method: 'POST' }
+        );
+        if (cancelled) return;
+
+        const wsUrl = `${baseWsUrl}?ticket=${encodeURIComponent(ticket)}`;
         ws = new WebSocket(wsUrl);
         ws.onopen = () => setConnected(true);
         ws.onclose = () => {
           setConnected(false);
-          reconnectTimer = window.setTimeout(connect, 4000);
+          if (!cancelled) {
+            reconnectTimer = window.setTimeout(() => void connect(), 4000);
+          }
         };
         ws.onerror = () => {
           setConnected(false);
@@ -52,12 +62,16 @@ export function usePulseOpsWebSocket(enabled: boolean) {
         };
       } catch {
         setConnected(false);
+        if (!cancelled) {
+          reconnectTimer = window.setTimeout(() => void connect(), 5000);
+        }
       }
     };
 
-    connect();
+    void connect();
 
     return () => {
+      cancelled = true;
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       ws?.close();
     };

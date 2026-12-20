@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "pulseops-dev-secret-key-change-in-production-32chars"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    WS_TICKET_TTL_SECONDS: int = 45
+    TELEMETRY_API_KEY: str = ""
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
     ENABLE_DEMO_SEED: bool = True
 
@@ -62,6 +64,11 @@ class Settings(BaseSettings):
                 )
             if self.DEBUG:
                 raise ValueError("DEBUG must be false in production.")
+            tel_lower = self.TELEMETRY_API_KEY.lower()
+            if len(self.TELEMETRY_API_KEY) < 24 or any(m in tel_lower for m in INSECURE_SECRET_MARKERS):
+                raise ValueError(
+                    "TELEMETRY_API_KEY must be set to a secure random value (>= 24 chars) in production."
+                )
         return self
 
     @property

@@ -248,13 +248,23 @@ async def simulate_fault_behavior(state: ServiceTelemetryState) -> float:
 async def push_telemetry_loop(state: ServiceTelemetryState) -> None:
     backend_url = os.getenv("PULSEOPS_BACKEND_URL", "http://localhost:8000")
     interval = int(os.getenv("TELEMETRY_PUSH_INTERVAL_SECONDS", "10"))
+    telemetry_key = os.getenv("TELEMETRY_API_KEY", "")
+    headers = {"X-Telemetry-Key": telemetry_key} if telemetry_key else {}
     async with httpx.AsyncClient(timeout=5.0) as client:
         while True:
             await asyncio.sleep(interval)
             snap = state.snapshot_and_reset()
             try:
-                await client.post(f"{backend_url}/api/v1/telemetry/metrics", json=snap["metric"])
+                await client.post(
+                    f"{backend_url}/api/v1/telemetry/metrics",
+                    json=snap["metric"],
+                    headers=headers,
+                )
                 for log_item in snap["logs"]:
-                    await client.post(f"{backend_url}/api/v1/telemetry/logs", json=log_item)
+                    await client.post(
+                        f"{backend_url}/api/v1/telemetry/logs",
+                        json=log_item,
+                        headers=headers,
+                    )
             except Exception:
                 pass

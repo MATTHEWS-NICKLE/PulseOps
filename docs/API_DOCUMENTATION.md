@@ -8,13 +8,14 @@ Interactive OpenAPI/Swagger documentation is served at `http://localhost:8000/do
 - `POST /auth/register` — Register a new engineer account
 - `POST /auth/login` — Authenticate and receive JWT Bearer token
 - `GET /auth/me` & `PATCH /auth/me` — Read/update current user profile
+- `POST /auth/ws-ticket` — Issue a short-lived (45s), single-use Redis-backed WebSocket ticket for `/ws?ticket=...`
 - `GET /auth/preferences` & `PATCH /auth/preferences` — Notification preferences
 
 ### Services & Telemetry
 - `GET /services`, `GET /services/{service_id}`
 - `PATCH /services/{service_id}/thresholds` (Admin/Engineer)
 - `GET /services/{service_id}/metrics`, `GET /services/{service_id}/logs`, `GET /services/{service_id}/dependencies`
-- `POST /telemetry/metrics`, `POST /telemetry/logs`
+- `POST /telemetry/metrics`, `POST /telemetry/logs` — Requires `X-Telemetry-Key` header matching `TELEMETRY_API_KEY`
 - `GET /metrics`, `GET /metrics/summary`, `GET /logs`
 
 ### Detection, Incidents & Root Cause

@@ -1,0 +1,35 @@
+{
+  "uid": "pulseops-latency-monitoring",
+  "title": "Latency Monitoring",
+  "tags": ["pulseops", "latency"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Service P95 Latency (ms)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "pulseops_service_p95_latency_ms", "legendFormat": "{{service_slug}}", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Backend API Request Avg Duration (s)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "rate(pulseops_api_request_duration_seconds_sum[1m]) / clamp_min(rate(pulseops_api_request_duration_seconds_count[1m]), 0.001)", "legendFormat": "{{method}} {{path}}", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Simulated Service Avg Latency (ms)",
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "rate(sim_http_request_duration_ms_sum[1m]) / clamp_min(rate(sim_http_request_duration_ms_count[1m]), 0.001)", "legendFormat": "{{service}}", "refId": "A" }]
+    }
+  ]
+}

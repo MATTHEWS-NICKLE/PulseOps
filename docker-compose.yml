@@ -1,0 +1,166 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pulseops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pulseops_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-pulseops}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pulseops}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:-pulseops_dev_password}@postgres:5432/${POSTGRES_DB:-pulseops}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      USER_SERVICE_URL: http://user-service:8001
+      ORDER_SERVICE_URL: http://order-service:8002
+      PAYMENT_SERVICE_URL: http://payment-service:8003
+      INVENTORY_SERVICE_URL: http://inventory-service:8004
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  celery-worker:
+    build:
+      context: ./backend
+    command: celery -A app.tasks.celery_app.celery_app worker --loglevel=info
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:-pulseops_dev_password}@postgres:5432/${POSTGRES_DB:-pulseops}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  celery-beat:
+    build:
+      context: ./backend
+    command: celery -A app.tasks.celery_app.celery_app beat --loglevel=info
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:-pulseops_dev_password}@postgres:5432/${POSTGRES_DB:-pulseops}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  user-service:
+    build:
+      context: ./simulated_services
+    command: python -m simulated_services.user_service.main
+    environment:
+      SERVICE_PORT: 8001
+      ORDER_SERVICE_URL: http://order-service:8002
+      PULSEOPS_BACKEND_URL: http://backend:8000
+      ENABLE_TRAFFIC_GENERATOR: "true"
+    ports:
+      - "8001:8001"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  order-service:
+    build:
+      context: ./simulated_services
+    command: python -m simulated_services.order_service.main
+    environment:
+      SERVICE_PORT: 8002
+      PAYMENT_SERVICE_URL: http://payment-service:8003
+      INVENTORY_SERVICE_URL: http://inventory-service:8004
+      PULSEOPS_BACKEND_URL: http://backend:8000
+    ports:
+      - "8002:8002"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  payment-service:
+    build:
+      context: ./simulated_services
+    command: python -m simulated_services.payment_service.main
+    environment:
+      SERVICE_PORT: 8003
+      PULSEOPS_BACKEND_URL: http://backend:8000
+    ports:
+      - "8003:8003"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  inventory-service:
+    build:
+      context: ./simulated_services
+    command: python -m simulated_services.inventory_service.main
+    environment:
+      SERVICE_PORT: 8004
+      PULSEOPS_BACKEND_URL: http://backend:8000
+    ports:
+      - "8004:8004"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: pulseops_grafana
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  postgres_data:

@@ -1,0 +1,35 @@
+{
+  "uid": "pulseops-microservice-health",
+  "title": "Microservice Health",
+  "tags": ["pulseops", "microservices"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Scrape Health (up)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "up", "legendFormat": "{{job}}", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Anomalies by Detector & Severity",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "sum by (detector_type, severity) (increase(pulseops_anomalies_detected_total[5m]))", "legendFormat": "{{detector_type}} ({{severity}})", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Ingested Telemetry Rate by Service",
+      "gridPos": { "x": 0, "y": 5, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "rate(pulseops_ingested_metrics_total[1m])", "legendFormat": "{{service_slug}}", "refId": "A" }]
+    }
+  ]
+}

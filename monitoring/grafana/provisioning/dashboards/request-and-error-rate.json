@@ -1,0 +1,35 @@
+{
+  "uid": "pulseops-request-error-rate",
+  "title": "Request Rate and Error Rate",
+  "tags": ["pulseops", "requests", "errors"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Simulated Service Request Rate (req/s)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "sum by (service) (rate(sim_http_requests_total[1m]))", "legendFormat": "{{service}}", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Simulated Service 5xx Error Rate (req/s)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "sum by (service) (rate(sim_http_requests_total{status_code=~\"5..\"}[1m]))", "legendFormat": "{{service}} 5xx", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Monitored Service Error Rate (%)",
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "pulseops_service_error_rate_pct", "legendFormat": "{{service_slug}}", "refId": "A" }]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "pulseops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PulseOps — Intelligent Production Incident Detection & Resolution Platform",
+  "scripts": {
+    "start": "node scripts/dev.mjs",
+    "dev": "node scripts/dev.mjs",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "test:backend": "cd backend && .venv\\Scripts\\python.exe -m pytest -v",
+    "test:frontend": "cd frontend && npm test"
+  }
+}

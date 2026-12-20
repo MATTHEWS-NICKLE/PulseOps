@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { getStoredToken } from '@/api/client';
 
 export function usePulseOpsWebSocket(enabled: boolean) {
   const [connected, setConnected] = useState(false);
@@ -8,9 +9,12 @@ export function usePulseOpsWebSocket(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
 
+    const token = getStoredToken();
+    if (!token) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl =
+    const baseWsUrl =
       import.meta.env.VITE_WS_URL || `${protocol}//${window.location.host}/ws`;
+    const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(token)}`;
 
     let ws: WebSocket | null = null;
     let reconnectTimer: number | undefined;

@@ -1,3 +1,6 @@
+import pytest
+
+
 def _auth_header(client, email: str, password: str) -> dict[str, str]:
     resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200, resp.text
@@ -271,3 +274,17 @@ def test_production_config_rejects_insecure_defaults():
         with SessionLocal() as db:
             res = seed_demo_data(db)
             assert res["users"] == 0
+
+
+def test_websocket_requires_valid_jwt(client):
+    from starlette.websockets import WebSocketDisconnect
+
+    with pytest.raises(WebSocketDisconnect) as exc_info:
+        with client.websocket_connect("/ws"):
+            pass
+    assert exc_info.value.code == 1008
+
+    headers = _auth_header(client, "engineer@pulseops.io", "PulseOpsEng!2026")
+    token = headers["Authorization"].split(" ")[1]
+    with client.websocket_connect(f"/ws?token={token}") as ws:
+        assert ws is not None

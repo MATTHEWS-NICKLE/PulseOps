@@ -1,12 +1,15 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-pulseops}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pulseops_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       POSTGRES_DB: ${POSTGRES_DB:-pulseops}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,8 +20,11 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -28,10 +34,16 @@ services:
   backend:
     build:
       context: ./backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     env_file:
-      - .env.example
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:-pulseops_dev_password}@postgres:5432/${POSTGRES_DB:-pulseops}
+      APP_ENV: ${APP_ENV:-development}
+      ENABLE_DEMO_SEED: ${ENABLE_DEMO_SEED:-true}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-pulseops}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
@@ -55,9 +67,13 @@ services:
   celery-worker:
     build:
       context: ./backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: celery -A app.tasks.celery_app.celery_app worker --loglevel=info
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:-pulseops_dev_password}@postgres:5432/${POSTGRES_DB:-pulseops}
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-pulseops}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
@@ -68,9 +84,13 @@ services:
   celery-beat:
     build:
       context: ./backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: celery -A app.tasks.celery_app.celery_app beat --loglevel=info
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:-pulseops_dev_password}@postgres:5432/${POSTGRES_DB:-pulseops}
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pulseops}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-pulseops}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/1
@@ -81,6 +101,9 @@ services:
   user-service:
     build:
       context: ./simulated_services
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: python -m simulated_services.user_service.main
     environment:
       SERVICE_PORT: 8001
@@ -96,6 +119,9 @@ services:
   order-service:
     build:
       context: ./simulated_services
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: python -m simulated_services.order_service.main
     environment:
       SERVICE_PORT: 8002
@@ -111,6 +137,9 @@ services:
   payment-service:
     build:
       context: ./simulated_services
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: python -m simulated_services.payment_service.main
     environment:
       SERVICE_PORT: 8003
@@ -124,6 +153,9 @@ services:
   inventory-service:
     build:
       context: ./simulated_services
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: python -m simulated_services.inventory_service.main
     environment:
       SERVICE_PORT: 8004
@@ -137,6 +169,11 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_ENABLE_DEMO_LOGIN: ${VITE_ENABLE_DEMO_LOGIN:-false}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "3000:80"
     depends_on:
@@ -145,20 +182,26 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
 
   grafana:
     image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: pulseops_grafana
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     depends_on:
       - prometheus
 

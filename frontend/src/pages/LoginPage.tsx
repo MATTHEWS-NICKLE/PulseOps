@@ -18,6 +18,7 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const showDemoLogin = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
 
   const {
     register,
@@ -92,35 +93,39 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <div className="mt-5 border-t border-slate-800 pt-4">
-          <p className="text-xs font-medium text-slate-400 mb-2">Demo Accounts (1-click fill):</p>
-          <div className="grid grid-cols-3 gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => fillDemo('admin@pulseops.io', 'PulseOpsAdmin!2026')}
-            >
-              Admin
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => fillDemo('engineer@pulseops.io', 'PulseOpsEng!2026')}
-            >
-              Engineer
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => fillDemo('viewer@pulseops.io', 'PulseOpsView!2026')}
-            >
-              Viewer
-            </Button>
+        {showDemoLogin && (
+          <div className="mt-5 border-t border-slate-800 pt-4">
+            <p className="text-xs font-medium text-slate-400 mb-2">
+              Local Dev Demo Accounts (1-click fill):
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => fillDemo('admin@pulseops.io', 'PulseOpsAdmin!2026')}
+              >
+                Admin
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => fillDemo('engineer@pulseops.io', 'PulseOpsEng!2026')}
+              >
+                Engineer
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => fillDemo('viewer@pulseops.io', 'PulseOpsView!2026')}
+              >
+                Viewer
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         <p className="mt-5 text-center text-xs text-slate-400">
           Need an account?{' '}

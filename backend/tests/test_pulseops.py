@@ -224,3 +224,50 @@ def test_auth_login_and_register_rate_limits(client):
     )
     assert limited_reg.status_code == 429
     assert "Rate limit exceeded" in limited_reg.json()["detail"]
+
+
+def test_production_config_rejects_insecure_defaults():
+    import pytest
+    from app.core.config import Settings
+
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        Settings(
+            APP_ENV="production",
+            SECRET_KEY="replace-with-a-secure-random-value",
+            DATABASE_URL="postgresql+psycopg://produser:StrongProdPass99@db:5432/pulseops",
+            DEBUG=False,
+        )
+
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        Settings(
+            APP_ENV="production",
+            SECRET_KEY="a" * 40 + "9f8e7d6c5b4a",
+            DATABASE_URL="postgresql+psycopg://pulseops:CHANGE_ME@db:5432/pulseops",
+            DEBUG=False,
+        )
+
+    with pytest.raises(ValueError, match="DEBUG"):
+        Settings(
+            APP_ENV="production",
+            SECRET_KEY="x9K#mP2$vL8qR4wZ7nB5cT1yF6jH3dG0",
+            DATABASE_URL="postgresql+psycopg://produser:StrongProdPass99@db:5432/pulseops",
+            DEBUG=True,
+        )
+
+    valid_prod = Settings(
+        APP_ENV="production",
+        SECRET_KEY="x9K#mP2$vL8qR4wZ7nB5cT1yF6jH3dG0",
+        DATABASE_URL="postgresql+psycopg://produser:StrongProdPass99@db:5432/pulseops",
+        DEBUG=False,
+    )
+    assert valid_prod.APP_ENV == "production"
+
+    # Confirm demo seeding is skipped when APP_ENV=production
+    from unittest.mock import patch
+    from app.database.seed import seed_demo_data
+    from app.database.session import SessionLocal
+
+    with patch("app.database.seed.get_settings", return_value=valid_prod):
+        with SessionLocal() as db:
+            res = seed_demo_data(db)
+            assert res["users"] == 0

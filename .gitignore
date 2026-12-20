@@ -25,6 +25,9 @@ build/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.crt
 
 # IDEs & OS
 .vscode/
@@ -32,7 +35,7 @@ build/
 .DS_Store
 Thumbs.db
 
-# Test artifacts
+# Test & Local DB artifacts
 playwright-report/
 test-results/
 *.db

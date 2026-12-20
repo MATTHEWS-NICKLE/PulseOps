@@ -26,9 +26,12 @@ logger = setup_logging("pulseops-backend")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
-    with SessionLocal() as db:
-        seed_demo_data(db)
-    logger.info("PulseOps backend started and seeded.")
+    if settings.APP_ENV.lower() != "production" and settings.ENABLE_DEMO_SEED:
+        with SessionLocal() as db:
+            seed_demo_data(db)
+        logger.info("PulseOps backend started with development demo seed.")
+    else:
+        logger.info("PulseOps backend started (demo seeding disabled).")
     yield
     logger.info("PulseOps backend shutting down.")
 

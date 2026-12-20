@@ -1,6 +1,8 @@
 FROM node:22-alpine AS builder
 
 WORKDIR /app
+ARG VITE_ENABLE_DEMO_LOGIN=false
+ENV VITE_ENABLE_DEMO_LOGIN=$VITE_ENABLE_DEMO_LOGIN
 COPY package*.json ./
 RUN npm ci
 COPY . .

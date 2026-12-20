@@ -24,29 +24,33 @@ def seed_demo_data(db: Session) -> dict[str, int]:
     settings = get_settings()
     created_counts = {"users": 0, "teams": 0, "services": 0, "dependencies": 0, "metrics": 0}
 
-    demo_users = [
-        {
-            "email": "admin@pulseops.io",
-            "full_name": "Maya Lin",
-            "password": "PulseOpsAdmin!2026",
-            "role": "admin",
-            "job_title": "Principal SRE Lead",
-        },
-        {
-            "email": "engineer@pulseops.io",
-            "full_name": "Alex Rivera",
-            "password": "PulseOpsEng!2026",
-            "role": "engineer",
-            "job_title": "Senior Platform Engineer",
-        },
-        {
-            "email": "viewer@pulseops.io",
-            "full_name": "Jordan Patel",
-            "password": "PulseOpsView!2026",
-            "role": "viewer",
-            "job_title": "Product Operations Analyst",
-        },
-    ]
+    demo_users = []
+    if settings.APP_ENV.lower() != "production" and settings.ENABLE_DEMO_SEED:
+        import os
+
+        demo_users = [
+            {
+                "email": "admin@pulseops.io",
+                "full_name": "Maya Lin",
+                "password": os.getenv("DEMO_ADMIN_PASSWORD", "PulseOpsAdmin!2026"),
+                "role": "admin",
+                "job_title": "Principal SRE Lead",
+            },
+            {
+                "email": "engineer@pulseops.io",
+                "full_name": "Alex Rivera",
+                "password": os.getenv("DEMO_ENGINEER_PASSWORD", "PulseOpsEng!2026"),
+                "role": "engineer",
+                "job_title": "Senior Platform Engineer",
+            },
+            {
+                "email": "viewer@pulseops.io",
+                "full_name": "Jordan Patel",
+                "password": os.getenv("DEMO_VIEWER_PASSWORD", "PulseOpsView!2026"),
+                "role": "viewer",
+                "job_title": "Product Operations Analyst",
+            },
+        ]
 
     users_by_email: dict[str, User] = {}
     for u_data in demo_users:

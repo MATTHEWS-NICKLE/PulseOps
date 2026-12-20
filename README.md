@@ -9,10 +9,10 @@ PulseOps is a production-inspired full-stack observability, anomaly detection, i
 In distributed microservice architectures, a single failure (such as database lock contention or a payment gateway outage) triggers cascading errors and latency spikes across upstream services. Engineering teams are flooded with alerts without knowing **what failed first**, **which services are impacted**, or **what to investigate first**.
 
 PulseOps solves this by:
-1. Collecting real-time metrics & structured logs from four simulated FastAPI services (`user-service`, `order-service`, `payment-service`, `inventory-service`).
+1. Collecting real-time metrics and structured logs from four simulated FastAPI services (`user-service`, `order-service`, `payment-service`, `inventory-service`).
 2. Running multi-layered anomaly detection (Configurable Thresholds, Rolling Statistical Z-score, and Scikit-learn Isolation Forest).
-3. Grouping related alerts across the service dependency graph within a configurable correlation window.
-4. Scoring root cause candidates deterministically using temporal precedence, dependency centrality, error/latency severity, and log corroboration.
+3. Grouping related alerts across the directed service dependency graph within a configurable correlation window.
+4. Scoring root cause candidates deterministically using dependency direction, temporal precedence, explicit failure log correlation, telemetry severity, and simulation metadata.
 5. Managing the full incident lifecycle (`open` → `investigating` → `identified` → `monitoring` → `resolved` → `closed`) with RBAC, audit logs, SLA metrics (TTA/TTR), CSV reporting, and an AI Investigation Assistant.
 
 ---
@@ -24,7 +24,7 @@ PulseOps solves this by:
 - **Database & Queue:** PostgreSQL 16, Redis 7, Celery
 - **Monitoring:** OpenTelemetry, Prometheus, Grafana, Structured JSON Logging
 - **Machine Learning:** NumPy, Pandas, Scikit-learn (`IsolationForest`)
-- **DevOps & Testing:** Docker, Docker Compose, GitHub Actions, Pytest, Vitest, React Testing Library
+- **DevOps & Testing:** Docker, Docker Compose, GitHub Actions, Pytest, Vitest, React Testing Library, Playwright
 
 ---
 
@@ -49,77 +49,76 @@ flowchart LR
 
 ---
 
+## Project Structure
+
+```text
+PulseOps/
+├── backend/                # FastAPI modular monolith, SQLAlchemy models, Alembic, ML/RCA engines, Pytest
+├── frontend/               # React + TypeScript + Vite SPA, Vitest, Playwright E2E
+├── simulated_services/     # 4 independently runnable FastAPI microservices
+├── monitoring/             # Prometheus scrape config & provisioned Grafana dashboards
+├── scripts/                # Local dev runner (npm start)
+├── docs/                   # Architecture, Schema, API, Detection Engine, and Demo guides
+├── .github/workflows/      # GitHub Actions CI
+├── docker-compose.yml      # Multi-container orchestration
+└── .env.example            # Safe environment variable template
+```
+
+---
+
 ## Quick Start (Docker Compose)
 
-1. Copy the environment template:
+1. Copy the environment template to `.env` and replace all placeholder values (`POSTGRES_PASSWORD`, `SECRET_KEY`, and `GRAFANA_ADMIN_PASSWORD`) with local values before starting Docker Compose:
    ```bash
    cp .env.example .env
    ```
+   *(Docker Compose requires `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` to be set in `.env`. To enable the 1-click demo login buttons in local development, set `VITE_ENABLE_DEMO_LOGIN=true` in `.env`.)*
 2. Start the entire stack:
    ```bash
-   docker compose up --build
+   docker compose up -d --build
    ```
-3. Run database migrations (optional, tables also auto-initialize on startup):
+3. Run database migrations (optional; tables also auto-initialize on startup):
    ```bash
    docker compose exec backend alembic upgrade head
    ```
 4. Access the services:
    - **Frontend UI:** http://localhost:3000
    - **Backend Swagger/OpenAPI:** http://localhost:8000/docs
-   - **Prometheus:** http://localhost:9090
-   - **Grafana:** http://localhost:3001 (user: `admin`, password: `pulseops_grafana`)
+   - **Prometheus (localhost-bound):** http://localhost:9090
+   - **Grafana (localhost-bound):** http://localhost:3001 (use your configured `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`)
 
 ---
 
 ## Local Development (Without Docker)
 
-### Backend
 ```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate  # Windows (or source .venv/bin/activate on Linux/macOS)
-pip install -r requirements.txt
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
+npm start
 ```
-
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
+*(Starts FastAPI on `:8000` and Vite on `:5173`. Automatically connects to Docker PostgreSQL on `127.0.0.1:5433` if running, or falls back to local SQLite.)*
 
 ---
 
-## Demo Login Credentials
+## Local Development Demo Accounts (Dev-Only)
 
-The backend automatically seeds demo accounts and baseline telemetry on first startup:
-
-| Role | Email | Password | Permissions |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@pulseops.io` | `PulseOpsAdmin!2026` | Full access, role management, retention cleanup |
-| **Engineer** | `engineer@pulseops.io` | `PulseOpsEng!2026` | Incidents, simulations, detection runs, thresholds |
-| **Viewer** | `viewer@pulseops.io` | `PulseOpsView!2026` | Read-only observability & reports |
+When `APP_ENV=development` and `ENABLE_DEMO_SEED=true`, PulseOps seeds three **local-development-only** demo accounts (`admin@pulseops.io`, `engineer@pulseops.io`, `viewer@pulseops.io`) with passwords configurable via `DEMO_ADMIN_PASSWORD`, `DEMO_ENGINEER_PASSWORD`, and `DEMO_VIEWER_PASSWORD`. Demo seeding is automatically disabled when `APP_ENV=production`.
 
 ---
 
-## Failure Simulation Walkthrough
+## Security Notes
 
-1. Log in as `engineer@pulseops.io`.
-2. Navigate to **Simulation Lab** (`/simulations`).
-3. Select **Payment Service Failure**, set intensity to `8/10`, and click **Start Simulation**.
-4. Observe `Payment Service` and `Order Service` transition to degraded/down in **Overview** and **Dependency Map**.
-5. Open **Incident Center** to view the automatically correlated incident, inspect **Root Cause Analysis** for ranked candidates and supporting logs, assign the incident, add a note, and resolve it.
-6. Stop the simulation and export the incident report from **Reports**.
+- Never commit `.env` or real credentials to version control.
+- Production deployments (`APP_ENV=production`) enforce a strong `SECRET_KEY` (>= 32 chars, no placeholder markers), non-default `DATABASE_URL`, `DEBUG=false`, and disable demo account seeding.
+- `/api/v1/auth/login` (`20/minute`) and `/api/v1/auth/register` (`10/minute`) are protected with `slowapi` rate limiting returning HTTP `429`.
+- PostgreSQL, Redis, Prometheus, and Grafana ports are bound to `127.0.0.1` in `docker-compose.yml`.
 
 ---
 
 ## Running Tests
 
-### Backend (Pytest)
+### Backend (Ruff + Pytest)
 ```bash
 cd backend
+ruff check app tests
 pytest -v
 ```
 
@@ -136,6 +135,12 @@ $env:PLAYWRIGHT_BASE_URL="http://localhost:3000"; npx playwright test
 
 ---
 
+## Screenshots
+
+*(Add screenshots of the Overview Dashboard, Service Dependency Map, Root Cause Investigation, Simulation Lab, and Grafana Dashboards here before publishing portfolio links.)*
+
+---
+
 ## Documentation
 
 - [Architecture Guide](docs/ARCHITECTURE.md)
@@ -146,12 +151,7 @@ $env:PLAYWRIGHT_BASE_URL="http://localhost:3000"; npx playwright test
 
 ---
 
-## Limitations & Future Improvements
+## Known Limitations & Future Improvements
 
-- **Simulated Workloads:** The four microservices use synthetic traffic and bounded fault injection rather than real payment/inventory persistence.
-- **Future Improvements:** Add distributed trace span storage (Jaeger/Tempo), Slack/PagerDuty webhook dispatchers, and multi-tenant workspaces.
-
-#Running Commands
-  Recommended Daily Workflow
-Start: docker compose up -d (or npm start for local dev)
-Stop: docker compose down (or Ctrl + C for npm start)
+- **Simulated Workloads:** The four microservices use synthetic traffic and bounded fault injection (max 64 MB buffer) rather than real payment/inventory persistence.
+- **Future Improvements:** Distributed trace span storage (Jaeger/Tempo), Slack/PagerDuty webhook dispatchers, and multi-tenant workspaces.
